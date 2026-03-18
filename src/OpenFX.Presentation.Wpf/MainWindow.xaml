@@ -1,0 +1,284 @@
+<Window x:Class="OpenFX.Presentation.Wpf.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:OpenFX.Presentation.Wpf.Views.Controls"
+        xmlns:ribbon="clr-namespace:System.Windows.Controls.Ribbon;assembly=System.Windows.Controls.Ribbon"
+        mc:Ignorable="d"
+        Title="OpenFX Control"
+        Width="1680"
+        Height="980"
+        Background="#E9EDF2">
+    <Window.InputBindings>
+        <KeyBinding Gesture="Ctrl+P" Command="{Binding OpenProjectionCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+P" Command="{Binding CloseProjectionCommand}" />
+        <KeyBinding Gesture="F5" Command="{Binding PreviewSelectedItemCommand}" />
+        <KeyBinding Gesture="F6" Command="{Binding ProjectSelectedItemCommand}" />
+        <KeyBinding Gesture="Ctrl+I" Command="{Binding ImportBibleCommand}" />
+    </Window.InputBindings>
+
+    <DockPanel>
+        <ribbon:Ribbon DockPanel.Dock="Top" Background="#F5F7FA">
+            <ribbon:RibbonTab Header="Archivo">
+                <ribbon:RibbonGroup Header="Importar">
+                    <ribbon:RibbonButton Label="Biblia" LargeImageSource="{x:Null}" Command="{Binding ImportBibleCommand}" />
+                    <ribbon:RibbonButton Label="Servicio Demo" LargeImageSource="{x:Null}" Command="{Binding CreateDemoServiceCommand}" />
+                </ribbon:RibbonGroup>
+                <ribbon:RibbonGroup Header="Servicio">
+                    <ribbon:RibbonButton Label="Guardar Servicio" LargeImageSource="{x:Null}" Command="{Binding SaveServiceCommand}" />
+                    <ribbon:RibbonButton Label="Recargar" LargeImageSource="{x:Null}" Command="{Binding ReloadCommand}" />
+                </ribbon:RibbonGroup>
+            </ribbon:RibbonTab>
+
+            <ribbon:RibbonTab Header="Proyeccion">
+                <ribbon:RibbonGroup Header="Pantallas">
+                    <ComboBox Width="220" ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}" />
+                    <ribbon:RibbonButton Label="Abrir Proyeccion" Command="{Binding OpenProjectionCommand}" />
+                    <ribbon:RibbonButton Label="Cerrar" Command="{Binding CloseProjectionCommand}" />
+                </ribbon:RibbonGroup>
+                <ribbon:RibbonGroup Header="Salida">
+                    <ribbon:RibbonButton Label="Vista Previa" Command="{Binding PreviewSelectedItemCommand}" />
+                    <ribbon:RibbonButton Label="Enviar a Vivo" Command="{Binding ProjectSelectedItemCommand}" />
+                    <ribbon:RibbonButton Label="Blackout" Command="{Binding BlackoutLiveCommand}" />
+                </ribbon:RibbonGroup>
+            </ribbon:RibbonTab>
+
+            <ribbon:RibbonTab Header="Biblias">
+                <ribbon:RibbonGroup Header="Formatos">
+                    <ribbon:RibbonButton Label="Importar HTML/CSV/SQLite3" Command="{Binding ImportBibleCommand}" />
+                </ribbon:RibbonGroup>
+                <ribbon:RibbonGroup Header="Busqueda">
+                    <ribbon:RibbonTextBox Width="160" Text="{Binding VerseSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
+                    <ribbon:RibbonButton Label="Buscar" Command="{Binding SearchVersesCommand}" />
+                </ribbon:RibbonGroup>
+            </ribbon:RibbonTab>
+
+            <ribbon:RibbonTab Header="Configuracion">
+                <ribbon:RibbonGroup Header="Tema de Proyeccion">
+                    <ribbon:RibbonButton Label="Guardar Estilo" Command="{Binding SaveProjectionSettingsCommand}" />
+                    <ribbon:RibbonButton Label="Restaurar" Command="{Binding ResetProjectionSettingsCommand}" />
+                </ribbon:RibbonGroup>
+            </ribbon:RibbonTab>
+        </ribbon:Ribbon>
+
+        <Grid Margin="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="360" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Margin="0,0,10,0" Background="#F8FAFC" BorderBrush="#CCD6E0" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Padding="10" Background="#E6EBF1" BorderBrush="#CCD6E0" BorderThickness="0,0,0,1">
+                        <StackPanel>
+                            <TextBlock FontSize="20" FontWeight="Bold" Text="Biblioteca" />
+                            <TextBlock Margin="0,8,0,4" Foreground="#425466" Text="Biblias importadas" />
+                            <ComboBox ItemsSource="{Binding Bibles}" SelectedItem="{Binding SelectedBible}" DisplayMemberPath="Name" />
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="8">
+                            <Expander IsExpanded="True" Header="Canciones">
+                                <StackPanel Margin="0,8,0,0">
+                                    <TextBox Margin="0,0,0,8" Text="{Binding SongSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Margin="0,0,0,8" Padding="10,6" Command="{Binding SearchSongsCommand}" Content="Buscar Cancion" />
+                                    <ListBox Height="240" ItemsSource="{Binding Songs}" SelectedItem="{Binding SelectedSong}" DisplayMemberPath="Title" />
+                                    <Button Margin="0,8,0,0" Padding="10,6" Command="{Binding AddSelectedSongToServiceCommand}" Content="Agregar al Servicio" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander Margin="0,8,0,0" IsExpanded="True" Header="Biblias">
+                                <StackPanel Margin="0,8,0,0">
+                                    <TextBox Margin="0,0,0,8" Text="{Binding VerseSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Margin="0,0,0,8" Padding="10,6" Command="{Binding SearchVersesCommand}" Content="Buscar Versiculo" />
+                                    <ListBox Height="220" ItemsSource="{Binding VerseResults}" SelectedItem="{Binding SelectedVerse}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="2">
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Reference}" />
+                                                    <TextBlock Foreground="#526170" TextWrapping="Wrap" Text="{Binding Text}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <Button Margin="0,8,0,0" Padding="10,6" Command="{Binding AddSelectedVerseToServiceCommand}" Content="Agregar al Servicio" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander Margin="0,8,0,0" Header="Imagenes">
+                                <StackPanel Margin="0,8,0,0">
+                                    <Button Padding="10,6" Command="{Binding AddImageToServiceCommand}" Content="Importar Imagen" />
+                                    <ListBox Margin="0,8,0,0" Height="120" ItemsSource="{Binding ImageResources}" DisplayMemberPath="Title" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander Margin="0,8,0,0" Header="Videos">
+                                <StackPanel Margin="0,8,0,0">
+                                    <Button Padding="10,6" Command="{Binding AddVideoToServiceCommand}" Content="Importar Video" />
+                                    <ListBox Margin="0,8,0,0" Height="120" ItemsSource="{Binding VideoResources}" DisplayMemberPath="Title" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander Margin="0,8,0,0" Header="Diapositivas">
+                                <ListBox Margin="0,8,0,0" Height="120" ItemsSource="{Binding SlideResources}" DisplayMemberPath="Title" />
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1" Margin="0,0,10,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Column="0" Margin="0,0,5,0" Background="#FFFFFF" BorderBrush="#CCD6E0" BorderThickness="1">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="220" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Text="Vista Previa" />
+                        <ListBox Grid.Row="1" Margin="0,10,0,10" ItemsSource="{Binding ActiveServiceItems}" SelectedItem="{Binding SelectedServiceItem}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Top" FontWeight="Bold" Foreground="#355070" Text="{Binding SortOrder}" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                            <TextBlock Foreground="#6B7C8F" TextWrapping="Wrap" Text="{Binding Content}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="2" Margin="0,0,0,10" Orientation="Horizontal">
+                            <Button Padding="10,6" Command="{Binding PreviewSelectedItemCommand}" Content="Vista Previa" />
+                            <Button Margin="8,0,0,0" Padding="10,6" Command="{Binding PreviewSelectedVerseCommand}" Content="Versiculo" />
+                        </StackPanel>
+                        <controls:ProjectionSurface Grid.Row="3" ContentState="{Binding PreviewContent}" StyleSettings="{Binding ProjectionSettings}" EnableVideoPlayback="False" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Margin="5,0,0,0" Background="#FFFFFF" BorderBrush="#CCD6E0" BorderThickness="1">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="220" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Text="En Vivo" />
+                        <ListBox Grid.Row="1" Margin="0,10,0,10" ItemsSource="{Binding ActiveServiceItems}" SelectedItem="{Binding SelectedServiceItem}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Top" FontWeight="Bold" Foreground="#355070" Text="{Binding SortOrder}" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                            <TextBlock Foreground="#6B7C8F" TextWrapping="Wrap" Text="{Binding Content}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="2" Margin="0,0,0,10" Orientation="Horizontal">
+                            <Button Padding="10,6" Command="{Binding ProjectSelectedItemCommand}" Content="Enviar a Proyeccion" />
+                            <Button Margin="8,0,0,0" Padding="10,6" Command="{Binding BlackoutLiveCommand}" Content="Blackout" />
+                            <Button Margin="8,0,0,0" Padding="10,6" Command="{Binding ProjectSelectedVerseCommand}" Content="Versiculo" />
+                        </StackPanel>
+                        <controls:ProjectionSurface Grid.Row="3" ContentState="{Binding LiveContent}" StyleSettings="{Binding ProjectionSettings}" EnableVideoPlayback="False" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="2" Grid.ColumnSpan="2" Margin="0,10,0,0" Padding="12" Background="#F8FAFC" BorderBrush="#CCD6E0" BorderThickness="1">
+                    <TextBlock Foreground="#425466" Text="{Binding StatusMessage}" />
+                </Border>
+            </Grid>
+
+            <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CCD6E0" BorderThickness="1">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock FontSize="20" FontWeight="Bold" Text="Gestor de Servicio" />
+                    <TextBox Grid.Row="1" Margin="0,10,0,10" Text="{Binding ServiceName, UpdateSourceTrigger=PropertyChanged}" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal">
+                        <Button Padding="10,6" Command="{Binding SaveServiceCommand}" Content="Guardar Servicio" />
+                        <Button Margin="8,0,0,0" Padding="10,6" Command="{Binding MoveSelectedServiceItemUpCommand}" Content="Subir" />
+                        <Button Margin="8,0,0,0" Padding="10,6" Command="{Binding MoveSelectedServiceItemDownCommand}" Content="Bajar" />
+                        <Button Margin="8,0,0,0" Padding="10,6" Command="{Binding DeleteSelectedServiceItemCommand}" Content="Eliminar" />
+                    </StackPanel>
+
+                    <ListBox x:Name="ServiceItemsListBox"
+                             Grid.Row="3"
+                             Margin="0,10,0,10"
+                             AllowDrop="True"
+                             PreviewMouseLeftButtonDown="ServiceItemsListBox_OnPreviewMouseLeftButtonDown"
+                             PreviewMouseMove="ServiceItemsListBox_OnPreviewMouseMove"
+                             Drop="ServiceItemsListBox_OnDrop"
+                             DragOver="ServiceItemsListBox_OnDragOver"
+                             ItemsSource="{Binding ActiveServiceItems}"
+                             SelectedItem="{Binding SelectedServiceItem}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,8" Padding="10" CornerRadius="8" Background="#FFFFFF" BorderBrush="#D7DEE7" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                        <TextBlock Margin="0,4,0,0" Foreground="#56687A" Text="{Binding ItemType}" />
+                                        <TextBlock Margin="0,4,0,0" Foreground="#7A8EA3" TextWrapping="Wrap" Text="{Binding Notes}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Border Grid.Row="4" Padding="10" Background="#EEF2F6" BorderBrush="#D7DEE7" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="100" />
+                            </Grid.RowDefinitions>
+                            <TextBlock FontWeight="SemiBold" Text="Notas del elemento" />
+                            <TextBox Grid.Row="1"
+                                     Margin="0,8,0,0"
+                                     AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     TextWrapping="Wrap"
+                                     Text="{Binding SelectedServiceItemNotes, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

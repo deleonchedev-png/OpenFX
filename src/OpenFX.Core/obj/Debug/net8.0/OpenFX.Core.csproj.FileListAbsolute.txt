@@ -1,0 +1,11 @@
+E:\Documentos\OpenFX\src\OpenFX.Core\bin\Debug\net8.0\OpenFX.Core.deps.json
+E:\Documentos\OpenFX\src\OpenFX.Core\bin\Debug\net8.0\OpenFX.Core.dll
+E:\Documentos\OpenFX\src\OpenFX.Core\bin\Debug\net8.0\OpenFX.Core.pdb
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\OpenFX.Core.GeneratedMSBuildEditorConfig.editorconfig
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\OpenFX.Core.AssemblyInfoInputs.cache
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\OpenFX.Core.AssemblyInfo.cs
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\OpenFX.Core.csproj.CoreCompileInputs.cache
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\OpenFX.Core.dll
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\refint\OpenFX.Core.dll
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\OpenFX.Core.pdb
+E:\Documentos\OpenFX\src\OpenFX.Core\obj\Debug\net8.0\ref\OpenFX.Core.dll

@@ -1,0 +1,14 @@
+<Window x:Class="OpenFX.Presentation.Wpf.Views.ProjectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:OpenFX.Presentation.Wpf.Views.Controls"
+        Title="Projection"
+        Background="Black"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True">
+    <Grid Background="Black">
+        <controls:ProjectionSurface x:Name="Surface" EnableVideoPlayback="True" />
+    </Grid>
+</Window>
