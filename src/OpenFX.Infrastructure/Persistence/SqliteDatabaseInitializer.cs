@@ -6,7 +6,7 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
 {
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        const string sql = """
+        const string createTablesSql = """
             CREATE TABLE IF NOT EXISTS Songs (
                 Id TEXT PRIMARY KEY,
                 Title TEXT NOT NULL,
@@ -44,7 +44,8 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             CREATE TABLE IF NOT EXISTS Services (
                 Id TEXT PRIMARY KEY,
                 Name TEXT NOT NULL,
-                CreatedAt TEXT NOT NULL
+                CreatedAt TEXT NOT NULL,
+                ThemePresetName TEXT NULL
             );
 
             CREATE TABLE IF NOT EXISTS ServiceItems (
@@ -55,23 +56,44 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
                 Title TEXT NOT NULL,
                 Content TEXT NOT NULL,
                 Notes TEXT NOT NULL DEFAULT '',
+                ThemePresetName TEXT NULL,
                 FilePath TEXT NULL,
                 ReferenceId TEXT NULL,
                 FOREIGN KEY (ServiceId) REFERENCES Services(Id) ON DELETE CASCADE
             );
 
-            ALTER TABLE ServiceItems ADD COLUMN Notes TEXT NOT NULL DEFAULT '';
+            CREATE TABLE IF NOT EXISTS MediaAssets (
+                Id TEXT PRIMARY KEY,
+                Name TEXT NOT NULL,
+                FilePath TEXT NOT NULL,
+                AssetType INTEGER NOT NULL,
+                CreatedAt TEXT NOT NULL
+            );
             """;
+
+        var migrationStatements = new[]
+        {
+            "ALTER TABLE Services ADD COLUMN ThemePresetName TEXT NULL;",
+            "ALTER TABLE ServiceItems ADD COLUMN Notes TEXT NOT NULL DEFAULT '';",
+            "ALTER TABLE ServiceItems ADD COLUMN ThemePresetName TEXT NULL;"
+        };
 
         await using var connection = connectionFactory.Create();
         await connection.OpenAsync(cancellationToken);
-        try
+
+        await connection.ExecuteAsync(new CommandDefinition(createTablesSql, cancellationToken: cancellationToken));
+
+        foreach (var statement in migrationStatements)
         {
-            await connection.ExecuteAsync(new CommandDefinition(sql, cancellationToken: cancellationToken));
-        }
-        catch (Exception exception) when (exception.Message.Contains("duplicate column name: Notes", StringComparison.OrdinalIgnoreCase))
-        {
-            // Existing databases already migrated.
+            try
+            {
+                await connection.ExecuteAsync(new CommandDefinition(statement, cancellationToken: cancellationToken));
+            }
+            catch (Exception exception) when (
+                exception.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase))
+            {
+                // Existing databases may already contain this column.
+            }
         }
     }
 }

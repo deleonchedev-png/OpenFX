@@ -9,6 +9,7 @@ public sealed class ServiceItem
     public string Title { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
+    public string? ThemePresetName { get; set; }
     public string? FilePath { get; set; }
     public Guid? ReferenceId { get; set; }
 }

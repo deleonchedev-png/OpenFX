@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenFX Live</title>
+  <link rel="stylesheet" href="/app.css">
+  <style>
+    body {
+      background: #000;
+    }
+
+    .live-shell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 48px;
+      text-align: center;
+    }
+
+    .live-card {
+      width: min(1200px, 100%);
+      padding: 48px;
+      border-radius: 32px;
+      background: rgba(10, 20, 36, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.4);
+    }
+
+    .live-title {
+      margin: 0 0 18px;
+      font-size: clamp(2rem, 4vw, 3.5rem);
+    }
+
+    .live-media {
+      max-width: 100%;
+      max-height: 72vh;
+      border-radius: 24px;
+      display: none;
+      margin: 0 auto;
+    }
+
+    .live-body {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: clamp(1.8rem, 3vw, 3rem);
+      line-height: 1.35;
+    }
+
+    .live-footer {
+      margin-top: 28px;
+      color: var(--accent-2);
+      font-size: clamp(1rem, 1.5vw, 1.35rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .live-blackout .live-card {
+      background: #000;
+      border-color: #000;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="live-shell" id="live-shell">
+    <section class="live-card">
+      <img class="live-media" id="live-image" alt="">
+      <video class="live-media" id="live-video" autoplay muted loop controls></video>
+      <h1 class="live-title" id="live-title">Sin contenido</h1>
+      <p class="live-body" id="live-body">La proyección en vivo aparecerá aquí.</p>
+      <div class="live-footer" id="live-footer"></div>
+    </section>
+  </main>
+
+  <script>
+    function toFileUrl(path) {
+      return `/api/files?path=${encodeURIComponent(path)}`;
+    }
+
+    function applySettings(settings) {
+      const card = document.querySelector('.live-card');
+      const title = document.getElementById('live-title');
+      const body = document.getElementById('live-body');
+      const footer = document.getElementById('live-footer');
+
+      document.body.style.background = settings.backgroundColor || '#000000';
+      card.style.fontFamily = settings.fontFamily || 'Segoe UI';
+      title.style.fontSize = `${settings.titleFontSize || 40}px`;
+      body.style.fontSize = `${settings.bodyFontSize || 52}px`;
+      footer.style.fontSize = `${settings.footerFontSize || 22}px`;
+      title.style.color = settings.foregroundColor || '#ffffff';
+      body.style.color = settings.foregroundColor || '#ffffff';
+      footer.style.color = settings.accentColor || '#7ef0c7';
+
+      const alpha = Math.max(0, Math.min(1, Number(settings.overlayOpacity ?? 0.72)));
+      card.style.background = `rgba(10, 20, 36, ${alpha.toFixed(2)})`;
+      card.style.padding = `${settings.contentPadding || 48}px`;
+      title.style.textAlign = (settings.textAlignment || 'Center').toLowerCase();
+      body.style.textAlign = (settings.textAlignment || 'Center').toLowerCase();
+      footer.style.textAlign = (settings.textAlignment || 'Center').toLowerCase();
+    }
+
+    async function refreshLive() {
+      const [contentResponse, settingsResponse] = await Promise.all([
+        fetch('/api/projection/live'),
+        fetch('/api/settings/projection')
+      ]);
+      const content = await contentResponse.json();
+      const settings = await settingsResponse.json();
+      const shell = document.getElementById('live-shell');
+      const title = document.getElementById('live-title');
+      const body = document.getElementById('live-body');
+      const footer = document.getElementById('live-footer');
+      const image = document.getElementById('live-image');
+      const video = document.getElementById('live-video');
+
+      applySettings(settings);
+      image.style.display = 'none';
+      video.style.display = 'none';
+      video.pause();
+      video.removeAttribute('src');
+      title.style.display = '';
+      body.style.display = '';
+      footer.style.display = '';
+
+      if (content.kind === 'Blackout') {
+        shell.classList.add('live-blackout');
+        title.textContent = '';
+        body.textContent = '';
+        footer.textContent = '';
+        return;
+      }
+
+      shell.classList.remove('live-blackout');
+
+      if (content.kind === 'Image' && content.mediaPath) {
+        image.src = toFileUrl(content.mediaPath);
+        image.style.display = 'block';
+        title.style.display = 'none';
+        body.style.display = 'none';
+        footer.textContent = content.title || '';
+        return;
+      }
+
+      if (content.kind === 'Video' && content.mediaPath) {
+        video.src = toFileUrl(content.mediaPath);
+        video.style.display = 'block';
+        video.play().catch(() => {});
+        title.style.display = 'none';
+        body.style.display = 'none';
+        footer.textContent = content.title || '';
+        return;
+      }
+
+      title.textContent = content.title || 'Sin contenido';
+      body.textContent = content.body || 'La proyección en vivo aparecerá aquí.';
+      footer.textContent = content.footer || '';
+    }
+
+    refreshLive();
+    setInterval(refreshLive, 1500);
+  </script>
+</body>
+</html>

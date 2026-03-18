@@ -40,7 +40,7 @@ public sealed class BibleRepository(SqliteConnectionFactory connectionFactory) :
         const string sql = """
             SELECT Id, BibleId, Book, Chapter, VerseNumber, Text
             FROM BibleVerses
-            WHERE BibleId = @bibleId AND Book = @book AND Chapter = @chapter AND VerseNumber = @verseNumber
+            WHERE BibleId = @bibleId AND LOWER(Book) = LOWER(@book) AND Chapter = @chapter AND VerseNumber = @verseNumber
             LIMIT 1;
             """;
 
@@ -53,6 +53,36 @@ public sealed class BibleRepository(SqliteConnectionFactory connectionFactory) :
             chapter,
             verseNumber
         }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<IReadOnlyList<BibleVerse>> GetVerseRangeAsync(
+        Guid bibleId,
+        string book,
+        int chapter,
+        int startVerse,
+        int endVerse,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT Id, BibleId, Book, Chapter, VerseNumber, Text
+            FROM BibleVerses
+            WHERE BibleId = @bibleId
+              AND LOWER(Book) = LOWER(@book)
+              AND Chapter = @chapter
+              AND VerseNumber BETWEEN @startVerse AND @endVerse
+            ORDER BY VerseNumber;
+            """;
+
+        await using var connection = connectionFactory.Create();
+        await connection.OpenAsync(cancellationToken);
+        return (await connection.QueryAsync<BibleVerse>(new CommandDefinition(sql, new
+        {
+            bibleId,
+            book,
+            chapter,
+            startVerse,
+            endVerse
+        }, cancellationToken: cancellationToken))).ToList();
     }
 
     public async Task ImportAsync(Bible bible, IReadOnlyList<BibleVerse> verses, CancellationToken cancellationToken = default)

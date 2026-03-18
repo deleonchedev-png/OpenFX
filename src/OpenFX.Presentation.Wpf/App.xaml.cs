@@ -35,8 +35,9 @@ public partial class App : System.Windows.Application
 
         var databasePath = Path.Combine(dataDirectory, "openfx.db");
         var settingsPath = Path.Combine(dataDirectory, "projection-settings.json");
+        var themeSettingsPath = Path.Combine(dataDirectory, "theme-settings.json");
         var services = new ServiceCollection();
-        ConfigureServices(services, $"Data Source={databasePath}", settingsPath);
+        ConfigureServices(services, $"Data Source={databasePath}", settingsPath, themeSettingsPath);
         _serviceProvider = services.BuildServiceProvider();
 
         try
@@ -87,15 +88,17 @@ public partial class App : System.Windows.Application
         };
     }
 
-    private static void ConfigureServices(IServiceCollection services, string connectionString, string settingsPath)
+    private static void ConfigureServices(IServiceCollection services, string connectionString, string settingsPath, string themeSettingsPath)
     {
         services.AddSingleton(new SqliteConnectionFactory(connectionString));
         services.AddSingleton<SqliteDatabaseInitializer>();
         services.AddSingleton<IProjectionSettingsService>(_ => new ProjectionSettingsService(settingsPath));
+        services.AddSingleton<ThemeSettingsService>(_ => new ThemeSettingsService(themeSettingsPath));
 
         services.AddSingleton<ISongRepository, SongRepository>();
         services.AddSingleton<IServiceRepository, ServiceRepository>();
         services.AddSingleton<IBibleRepository, BibleRepository>();
+        services.AddSingleton<IMediaAssetRepository, MediaAssetRepository>();
 
         services.AddSingleton<ICacheService, CacheService>();
         services.AddSingleton<IBibleService, BibleService>();

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -8,6 +9,9 @@ using OpenFX.Application.Services;
 using OpenFX.Application.UseCases;
 using OpenFX.Core.Entities;
 using OpenFX.Core.Repositories;
+using OpenFX.Presentation.Wpf.Services;
+using MediaBrush = System.Windows.Media.Brush;
+using MediaColor = System.Windows.Media.Color;
 
 namespace OpenFX.Presentation.Wpf.ViewModels;
 
@@ -16,6 +20,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ISongRepository _songRepository;
     private readonly IServiceRepository _serviceRepository;
     private readonly IBibleRepository _bibleRepository;
+    private readonly IMediaAssetRepository _mediaAssetRepository;
     private readonly IDisplayMonitorService _displayMonitorService;
     private readonly IProjectionService _projectionService;
     private readonly LoadServiceUseCase _loadServiceUseCase;
@@ -23,22 +28,27 @@ public partial class MainViewModel : ObservableObject
     private readonly ImportBibleUseCase _importBibleUseCase;
     private readonly SearchVerseUseCase _searchVerseUseCase;
     private readonly IProjectionSettingsService _projectionSettingsService;
+    private readonly ThemeSettingsService _themeSettingsService;
+    private INotifyPropertyChanged? _projectionSettingsNotifier;
 
     public MainViewModel(
         ISongRepository songRepository,
         IServiceRepository serviceRepository,
         IBibleRepository bibleRepository,
+        IMediaAssetRepository mediaAssetRepository,
         IDisplayMonitorService displayMonitorService,
         IProjectionService projectionService,
         LoadServiceUseCase loadServiceUseCase,
         ProjectItemUseCase projectItemUseCase,
         ImportBibleUseCase importBibleUseCase,
         SearchVerseUseCase searchVerseUseCase,
-        IProjectionSettingsService projectionSettingsService)
+        IProjectionSettingsService projectionSettingsService,
+        ThemeSettingsService themeSettingsService)
     {
         _songRepository = songRepository;
         _serviceRepository = serviceRepository;
         _bibleRepository = bibleRepository;
+        _mediaAssetRepository = mediaAssetRepository;
         _displayMonitorService = displayMonitorService;
         _projectionService = projectionService;
         _loadServiceUseCase = loadServiceUseCase;
@@ -46,6 +56,10 @@ public partial class MainViewModel : ObservableObject
         _importBibleUseCase = importBibleUseCase;
         _searchVerseUseCase = searchVerseUseCase;
         _projectionSettingsService = projectionSettingsService;
+        _themeSettingsService = themeSettingsService;
+
+        // Initialize theme from settings
+        IsDarkMode = _themeSettingsService.IsDarkMode;
 
         _projectionService.StateChanged += (_, _) =>
         {
@@ -57,7 +71,15 @@ public partial class MainViewModel : ObservableObject
         _projectionSettingsService.SettingsChanged += (_, _) =>
         {
             ProjectionSettings = _projectionSettingsService.Current.Clone();
+            ReloadThemePresets();
         };
+
+        _themeSettingsService.SettingsChanged += (_, settings) =>
+        {
+            IsDarkMode = settings.IsDarkMode;
+        };
+
+        AttachProjectionSettings(ProjectionSettings);
     }
 
     public ObservableCollection<DisplayMonitor> Monitors { get; } = [];
@@ -66,9 +88,9 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<ServiceItem> ActiveServiceItems { get; } = [];
     public ObservableCollection<Bible> Bibles { get; } = [];
     public ObservableCollection<BibleVerse> VerseResults { get; } = [];
-    public ObservableCollection<ServiceItem> ImageResources { get; } = [];
-    public ObservableCollection<ServiceItem> VideoResources { get; } = [];
-    public ObservableCollection<ServiceItem> SlideResources { get; } = [];
+    public ObservableCollection<MediaAsset> ImageResources { get; } = [];
+    public ObservableCollection<MediaAsset> VideoResources { get; } = [];
+    public ObservableCollection<ProjectionThemePreset> ThemePresets { get; } = [];
     public ObservableCollection<string> AvailableFonts { get; } = [];
     public ObservableCollection<string> AlignmentOptions { get; } = ["Left", "Center", "Right", "Justify"];
 
@@ -89,9 +111,46 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private ProjectionStyleSettings _projectionSettings = ProjectionStyleSettings.Default.Clone();
     [ObservableProperty] private string _serviceName = string.Empty;
     [ObservableProperty] private string _selectedServiceItemNotes = string.Empty;
-    [ObservableProperty] private string _leftPanelSearchQuery = string.Empty;
+    [ObservableProperty] private string _themePresetName = string.Empty;
+    [ObservableProperty] private ProjectionThemePreset? _selectedThemePreset;
+    [ObservableProperty] private bool _isDarkMode;
+    [ObservableProperty] private MediaAsset? _selectedImageResource;
+    [ObservableProperty] private MediaAsset? _selectedVideoResource;
 
     public bool IsProjectionOpen => _projectionService.IsProjectionOpen;
+    public string WindowBackground => IsDarkMode ? "#0D1117" : "#FFFFFF";
+    public string PanelBackground => IsDarkMode ? "#161B22" : "#F6F8FA";
+    public string PanelAltBackground => IsDarkMode ? "#1C2128" : "#F3F4F6";
+    public string PanelBorder => IsDarkMode ? "#30363D" : "#D0D7DE";
+    public string PrimaryTextColor => IsDarkMode ? "#F0F6FC" : "#24292F";
+    public string SecondaryTextColor => IsDarkMode ? "#8B949E" : "#656D76";
+    public string SurfaceBackground => IsDarkMode ? "#21262D" : "#FFFFFF";
+    public string AccentTextColor => IsDarkMode ? "#58A6FF" : "#0969DA";
+    public string SuccessTextColor => IsDarkMode ? "#3FB950" : "#1A7F37";
+    public string WarningTextColor => IsDarkMode ? "#D29922" : "#9A6700";
+    public string ErrorTextColor => IsDarkMode ? "#F85149" : "#D1242F";
+    public string ThemeToggleGlyph => IsDarkMode ? "☀" : "🌙";
+    public string ThemeToggleLabel => IsDarkMode ? "Claro" : "Oscuro";
+    public MediaBrush ForegroundColorPreviewBrush => CreatePreviewBrush(ProjectionSettings.ForegroundColor, Colors.White);
+    public MediaBrush AccentColorPreviewBrush => CreatePreviewBrush(ProjectionSettings.AccentColor, Colors.LightGray);
+    public MediaBrush BackgroundColorPreviewBrush => CreatePreviewBrush(ProjectionSettings.BackgroundColor, Colors.Black);
+    public MediaBrush ForegroundColorValidationBrush => CreatePreviewBrush(IsForegroundColorValid ? SecondaryTextColor : ErrorTextColor, Colors.White);
+    public MediaBrush AccentColorValidationBrush => CreatePreviewBrush(IsAccentColorValid ? SecondaryTextColor : ErrorTextColor, Colors.White);
+    public MediaBrush BackgroundColorValidationBrush => CreatePreviewBrush(IsBackgroundColorValid ? SecondaryTextColor : ErrorTextColor, Colors.White);
+    public MediaBrush BackgroundVideoValidationBrush => CreatePreviewBrush(IsBackgroundVideoPathValid ? SecondaryTextColor : ErrorTextColor, Colors.White);
+    public bool IsForegroundColorValid => IsValidColor(ProjectionSettings.ForegroundColor);
+    public bool IsAccentColorValid => IsValidColor(ProjectionSettings.AccentColor);
+    public bool IsBackgroundColorValid => IsValidColor(ProjectionSettings.BackgroundColor);
+    public string ForegroundColorValidationMessage => IsForegroundColorValid ? "Color válido." : "Formato inválido. Usa #RRGGBB o #AARRGGBB.";
+    public string AccentColorValidationMessage => IsAccentColorValid ? "Color válido." : "Formato inválido. Usa #RRGGBB o #AARRGGBB.";
+    public string BackgroundColorValidationMessage => IsBackgroundColorValid ? "Color válido." : "Formato inválido. Usa #RRGGBB o #AARRGGBB.";
+    public bool HasBackgroundVideo => !string.IsNullOrWhiteSpace(ProjectionSettings.BackgroundVideoPath);
+    public bool IsBackgroundVideoPathValid => !HasBackgroundVideo || File.Exists(ProjectionSettings.BackgroundVideoPath);
+    public string BackgroundVideoValidationMessage => !HasBackgroundVideo
+        ? "Sin video de fondo."
+        : IsBackgroundVideoPathValid
+            ? "Archivo detectado."
+            : "La ruta no existe o no es accesible.";
 
     partial void OnSelectedSongChanged(Song? value)
     {
@@ -108,12 +167,14 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedServiceChanged(Service? value)
     {
         ServiceName = value?.Name ?? string.Empty;
+        ThemePresetName = value?.ThemePresetName ?? string.Empty;
         _ = LoadSelectedServiceAsync(value);
     }
 
     partial void OnSelectedServiceItemChanged(ServiceItem? value)
     {
         SelectedServiceItemNotes = value?.Notes ?? string.Empty;
+        ThemePresetName = value?.ThemePresetName ?? SelectedService?.ThemePresetName ?? string.Empty;
     }
 
     partial void OnSelectedServiceItemNotesChanged(string value)
@@ -122,6 +183,29 @@ public partial class MainViewModel : ObservableObject
         {
             SelectedServiceItem.Notes = value;
         }
+    }
+
+    partial void OnIsDarkModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(WindowBackground));
+        OnPropertyChanged(nameof(PanelBackground));
+        OnPropertyChanged(nameof(PanelAltBackground));
+        OnPropertyChanged(nameof(PanelBorder));
+        OnPropertyChanged(nameof(PrimaryTextColor));
+        OnPropertyChanged(nameof(SecondaryTextColor));
+        OnPropertyChanged(nameof(SurfaceBackground));
+        OnPropertyChanged(nameof(AccentTextColor));
+        OnPropertyChanged(nameof(SuccessTextColor));
+        OnPropertyChanged(nameof(WarningTextColor));
+        OnPropertyChanged(nameof(ErrorTextColor));
+        OnPropertyChanged(nameof(ThemeToggleGlyph));
+        OnPropertyChanged(nameof(ThemeToggleLabel));
+    }
+
+    partial void OnProjectionSettingsChanged(ProjectionStyleSettings value)
+    {
+        AttachProjectionSettings(value);
+        NotifyProjectionValidationStateChanged();
     }
 
     [RelayCommand]
@@ -148,7 +232,7 @@ public partial class MainViewModel : ObservableObject
         await LoadSongsAsync();
         await LoadServicesAsync();
         await LoadBiblesAsync();
-        LoadStaticResourceGroups();
+        await LoadStaticResourceGroupsAsync();
         StatusMessage = $"Datos cargados. Canciones: {Songs.Count}, servicios: {Services.Count}, biblias: {Bibles.Count}.";
     }
 
@@ -234,6 +318,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        ApplyThemeOverride(SelectedServiceItem);
         await _projectItemUseCase.PreviewAsync(SelectedServiceItem);
         StatusMessage = $"Vista previa: {SelectedServiceItem.Title}.";
     }
@@ -246,6 +331,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        ApplyThemeOverride(SelectedServiceItem);
         await _projectItemUseCase.ProjectAsync(SelectedServiceItem);
         StatusMessage = $"Contenido proyectado: {SelectedServiceItem.Title}.";
     }
@@ -308,20 +394,6 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task ImportBibleSqliteAsync()
-    {
-        var bible = await ImportBibleByFilePickerAsync();
-        if (bible is null)
-        {
-            return;
-        }
-
-        await LoadBiblesAsync();
-        SelectedBible = Bibles.FirstOrDefault(item => item.Id == bible.Id);
-        StatusMessage = $"Biblia importada: {bible.Name}.";
-    }
-
-    [RelayCommand]
     private Task AddSelectedSongToServiceAsync()
     {
         if (SelectedSong is null)
@@ -368,7 +440,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task AddVideoToServiceAsync()
+    private async Task AddVideoToServiceAsync()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -377,8 +449,16 @@ public partial class MainViewModel : ObservableObject
 
         if (dialog.ShowDialog() != true)
         {
-            return Task.CompletedTask;
+            return;
         }
+
+        await _mediaAssetRepository.UpsertAsync(new MediaAsset
+        {
+            Name = Path.GetFileNameWithoutExtension(dialog.FileName),
+            FilePath = dialog.FileName,
+            AssetType = MediaAssetType.Video,
+            CreatedAt = DateTimeOffset.Now
+        });
 
         ActiveServiceItems.Add(new ServiceItem
         {
@@ -391,13 +471,12 @@ public partial class MainViewModel : ObservableObject
             FilePath = dialog.FileName
         });
 
-        LoadStaticResourceGroups();
+        await LoadStaticResourceGroupsAsync();
         StatusMessage = $"Video agregado al servicio: {Path.GetFileName(dialog.FileName)}.";
-        return Task.CompletedTask;
     }
 
     [RelayCommand]
-    private Task AddImageToServiceAsync()
+    private async Task AddImageToServiceAsync()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -406,8 +485,16 @@ public partial class MainViewModel : ObservableObject
 
         if (dialog.ShowDialog() != true)
         {
-            return Task.CompletedTask;
+            return;
         }
+
+        await _mediaAssetRepository.UpsertAsync(new MediaAsset
+        {
+            Name = Path.GetFileNameWithoutExtension(dialog.FileName),
+            FilePath = dialog.FileName,
+            AssetType = MediaAssetType.Image,
+            CreatedAt = DateTimeOffset.Now
+        });
 
         ActiveServiceItems.Add(new ServiceItem
         {
@@ -420,8 +507,53 @@ public partial class MainViewModel : ObservableObject
             FilePath = dialog.FileName
         });
 
-        LoadStaticResourceGroups();
+        await LoadStaticResourceGroupsAsync();
         StatusMessage = $"Imagen agregada al servicio: {Path.GetFileName(dialog.FileName)}.";
+    }
+
+    [RelayCommand]
+    private Task AddSelectedImageResourceToServiceAsync()
+    {
+        if (SelectedImageResource is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        ActiveServiceItems.Add(new ServiceItem
+        {
+            ServiceId = SelectedService?.Id ?? Guid.Empty,
+            SortOrder = ActiveServiceItems.Count + 1,
+            ItemType = ServiceItemType.Image,
+            Title = SelectedImageResource.Name,
+            Content = "Imagen de biblioteca",
+            Notes = "Desde biblioteca multimedia",
+            FilePath = SelectedImageResource.FilePath
+        });
+
+        StatusMessage = $"Imagen agregada desde biblioteca: {SelectedImageResource.Name}.";
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task AddSelectedVideoResourceToServiceAsync()
+    {
+        if (SelectedVideoResource is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        ActiveServiceItems.Add(new ServiceItem
+        {
+            ServiceId = SelectedService?.Id ?? Guid.Empty,
+            SortOrder = ActiveServiceItems.Count + 1,
+            ItemType = ServiceItemType.Video,
+            Title = SelectedVideoResource.Name,
+            Content = "Video de biblioteca",
+            Notes = "Desde biblioteca multimedia",
+            FilePath = SelectedVideoResource.FilePath
+        });
+
+        StatusMessage = $"Video agregado desde biblioteca: {SelectedVideoResource.Name}.";
         return Task.CompletedTask;
     }
 
@@ -450,6 +582,7 @@ public partial class MainViewModel : ObservableObject
         };
 
         service.Name = string.IsNullOrWhiteSpace(ServiceName) ? service.Name : ServiceName.Trim();
+        service.ThemePresetName = string.IsNullOrWhiteSpace(ThemePresetName) ? null : ThemePresetName.Trim();
 
         service.Items = ActiveServiceItems.Select((item, index) =>
         {
@@ -460,9 +593,47 @@ public partial class MainViewModel : ObservableObject
 
         await _serviceRepository.UpsertAsync(service);
         await LoadServicesAsync();
-        LoadStaticResourceGroups();
+        await LoadStaticResourceGroupsAsync();
         SelectedService = Services.FirstOrDefault(item => item.Id == service.Id);
         StatusMessage = $"Servicio '{service.Name}' guardado.";
+    }
+
+    [RelayCommand]
+    private Task NewServiceAsync()
+    {
+        SelectedService = null;
+        ServiceName = string.Empty;
+        ThemePresetName = string.Empty;
+        SelectedServiceItem = null;
+        SelectedServiceItemNotes = string.Empty;
+        ActiveServiceItems.Clear();
+        StatusMessage = "Nuevo servicio listo para editar.";
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private async Task DeleteSelectedServiceAsync()
+    {
+        if (SelectedService is null)
+        {
+            StatusMessage = "No hay servicio seleccionado.";
+            return;
+        }
+
+        var deletedName = SelectedService.Name;
+        await _serviceRepository.DeleteAsync(SelectedService.Id);
+        await LoadServicesAsync();
+
+        if (Services.Count > 0)
+        {
+            SelectedService = Services.First();
+        }
+        else
+        {
+            await NewServiceAsync();
+        }
+
+        StatusMessage = $"Servicio eliminado: {deletedName}.";
     }
 
     [RelayCommand]
@@ -487,6 +658,137 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ImportBiblesFromFolderAsync()
+    {
+        var biblesFolder = FindBiblesFolder();
+
+        if (biblesFolder is null)
+        {
+            StatusMessage = "No se encontró la carpeta de biblias.";
+            return;
+        }
+
+        var sqliteFiles = Directory.GetFiles(biblesFolder, "*.sqlite");
+        if (sqliteFiles.Length == 0)
+        {
+            StatusMessage = "No se encontraron archivos SQLite en la carpeta de biblias.";
+            return;
+        }
+
+        var importedCount = 0;
+        var skippedCount = 0;
+
+        foreach (var filePath in sqliteFiles)
+        {
+            try
+            {
+                var fileName = Path.GetFileNameWithoutExtension(filePath);
+                
+                // Check if bible is already imported
+                if (Bibles.Any(b => b.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    skippedCount++;
+                    continue;
+                }
+
+                await _importBibleUseCase.ImportFromSqliteAsync(filePath);
+                importedCount++;
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error al importar {Path.GetFileName(filePath)}: {ex.Message}";
+                return;
+            }
+        }
+
+        await LoadBiblesAsync();
+        
+        if (importedCount > 0)
+        {
+            StatusMessage = $"Se importaron {importedCount} biblias correctamente. {skippedCount} ya existían.";
+        }
+        else
+        {
+            StatusMessage = $"No se importaron nuevas biblias. {skippedCount} ya existían.";
+        }
+    }
+
+    [RelayCommand]
+    private Task ToggleDarkModeAsync()
+    {
+        _themeSettingsService.IsDarkMode = !_themeSettingsService.IsDarkMode;
+        StatusMessage = _themeSettingsService.IsDarkMode ? "Modo oscuro activado." : "Modo claro activado.";
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task SelectBackgroundVideoAsync()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Video (*.mp4;*.mkv)|*.mp4;*.mkv|Todos los archivos (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            ProjectionSettings.BackgroundVideoPath = dialog.FileName;
+            StatusMessage = $"Video de fondo seleccionado: {Path.GetFileName(dialog.FileName)}.";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private async Task SaveThemePresetAsync()
+    {
+        var presetName = string.IsNullOrWhiteSpace(ThemePresetName) ? $"Tema {DateTime.Now:yyyyMMdd-HHmmss}" : ThemePresetName.Trim();
+        await _projectionSettingsService.SavePresetAsync(presetName, ProjectionSettings);
+        ReloadThemePresets();
+        SelectedThemePreset = ThemePresets.FirstOrDefault(item => item.Name == presetName);
+        StatusMessage = $"Tema guardado: {presetName}.";
+    }
+
+    [RelayCommand]
+    private Task LoadSelectedThemePresetAsync()
+    {
+        if (SelectedThemePreset is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        ProjectionSettings = SelectedThemePreset.Settings.Clone();
+        ThemePresetName = SelectedThemePreset.Name;
+        StatusMessage = $"Tema cargado: {SelectedThemePreset.Name}.";
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task AssignThemeToSelectedServiceAsync()
+    {
+        if (SelectedService is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        SelectedService.ThemePresetName = string.IsNullOrWhiteSpace(ThemePresetName) ? null : ThemePresetName.Trim();
+        StatusMessage = $"Tema asignado al servicio: {SelectedService.ThemePresetName ?? "ninguno"}.";
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task AssignThemeToSelectedItemAsync()
+    {
+        if (SelectedServiceItem is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        SelectedServiceItem.ThemePresetName = string.IsNullOrWhiteSpace(ThemePresetName) ? null : ThemePresetName.Trim();
+        StatusMessage = $"Tema asignado al item: {SelectedServiceItem.ThemePresetName ?? "ninguno"}.";
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
     private Task DeleteSelectedServiceItemAsync()
     {
         if (SelectedServiceItem is null)
@@ -497,7 +799,6 @@ public partial class MainViewModel : ObservableObject
         var removedTitle = SelectedServiceItem.Title;
         ActiveServiceItems.Remove(SelectedServiceItem);
         NormalizeServiceItems();
-        LoadStaticResourceGroups();
         SelectedServiceItem = ActiveServiceItems.FirstOrDefault();
         StatusMessage = $"Elemento eliminado del servicio: {removedTitle}.";
         return Task.CompletedTask;
@@ -570,11 +871,16 @@ public partial class MainViewModel : ObservableObject
 
     private async Task LoadServicesAsync()
     {
+        var selectedServiceId = SelectedService?.Id;
         Services.Clear();
         foreach (var service in await _serviceRepository.GetAllAsync())
         {
             Services.Add(service);
         }
+
+        SelectedService = selectedServiceId is null
+            ? Services.FirstOrDefault()
+            : Services.FirstOrDefault(service => service.Id == selectedServiceId) ?? Services.FirstOrDefault();
     }
 
     private async Task LoadBiblesAsync()
@@ -651,6 +957,7 @@ public partial class MainViewModel : ObservableObject
     private async Task LoadProjectionSettingsAsync()
     {
         ProjectionSettings = await _projectionSettingsService.LoadAsync();
+        ReloadThemePresets();
     }
 
     private async Task<Bible?> ImportBibleByFilePickerAsync()
@@ -675,32 +982,142 @@ public partial class MainViewModel : ObservableObject
         };
     }
 
-    private void LoadStaticResourceGroups()
+    private async Task LoadStaticResourceGroupsAsync()
     {
         ImageResources.Clear();
         VideoResources.Clear();
-        SlideResources.Clear();
 
-        foreach (var service in Services)
+        foreach (var asset in await _mediaAssetRepository.GetByTypeAsync(MediaAssetType.Image))
         {
-            foreach (var item in service.Items.Where(item => item.ItemType == ServiceItemType.Image))
-            {
-                ImageResources.Add(item);
-            }
+            ImageResources.Add(asset);
+        }
 
-            foreach (var item in service.Items.Where(item => item.ItemType == ServiceItemType.Video))
+        foreach (var asset in await _mediaAssetRepository.GetByTypeAsync(MediaAssetType.Video))
+        {
+            VideoResources.Add(asset);
+        }
+    }
+
+    private static string? FindBiblesFolder()
+    {
+        var candidateRoots = new[]
+        {
+            Directory.GetCurrentDirectory(),
+            AppContext.BaseDirectory
+        };
+
+        foreach (var root in candidateRoots.Where(Directory.Exists))
+        {
+            var current = new DirectoryInfo(root);
+            while (current is not null)
             {
-                VideoResources.Add(item);
+                var candidate = Path.Combine(current.FullName, "bibles");
+                if (Directory.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                current = current.Parent;
             }
         }
 
-        SlideResources.Add(new ServiceItem
+        return null;
+    }
+
+    private void ReloadThemePresets()
+    {
+        ThemePresets.Clear();
+        foreach (var preset in _projectionSettingsService.Presets)
         {
-            Title = "Diapositiva en blanco",
-            Content = "Contenido libre para anuncios o cuentas regresivas",
-            Notes = "Placeholder de diapositiva",
-            ItemType = ServiceItemType.Image
-        });
+            ThemePresets.Add(preset);
+        }
+    }
+
+    private void AttachProjectionSettings(ProjectionStyleSettings settings)
+    {
+        if (_projectionSettingsNotifier is not null)
+        {
+            _projectionSettingsNotifier.PropertyChanged -= OnProjectionSettingsPropertyChanged;
+        }
+
+        _projectionSettingsNotifier = settings;
+        _projectionSettingsNotifier.PropertyChanged += OnProjectionSettingsPropertyChanged;
+    }
+
+    private void OnProjectionSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        NotifyProjectionValidationStateChanged();
+    }
+
+    private void NotifyProjectionValidationStateChanged()
+    {
+        OnPropertyChanged(nameof(ForegroundColorPreviewBrush));
+        OnPropertyChanged(nameof(AccentColorPreviewBrush));
+        OnPropertyChanged(nameof(BackgroundColorPreviewBrush));
+        OnPropertyChanged(nameof(ForegroundColorValidationBrush));
+        OnPropertyChanged(nameof(AccentColorValidationBrush));
+        OnPropertyChanged(nameof(BackgroundColorValidationBrush));
+        OnPropertyChanged(nameof(BackgroundVideoValidationBrush));
+        OnPropertyChanged(nameof(IsForegroundColorValid));
+        OnPropertyChanged(nameof(IsAccentColorValid));
+        OnPropertyChanged(nameof(IsBackgroundColorValid));
+        OnPropertyChanged(nameof(ForegroundColorValidationMessage));
+        OnPropertyChanged(nameof(AccentColorValidationMessage));
+        OnPropertyChanged(nameof(BackgroundColorValidationMessage));
+        OnPropertyChanged(nameof(HasBackgroundVideo));
+        OnPropertyChanged(nameof(IsBackgroundVideoPathValid));
+        OnPropertyChanged(nameof(BackgroundVideoValidationMessage));
+    }
+
+    private static MediaBrush CreatePreviewBrush(string colorValue, MediaColor fallbackColor)
+    {
+        if (TryParseColor(colorValue, out var parsedColor))
+        {
+            var brush = new SolidColorBrush(parsedColor);
+            brush.Freeze();
+            return brush;
+        }
+
+        var fallbackBrush = new SolidColorBrush(fallbackColor);
+        fallbackBrush.Freeze();
+        return fallbackBrush;
+    }
+
+    private static bool IsValidColor(string colorValue) => TryParseColor(colorValue, out _);
+
+    private static bool TryParseColor(string colorValue, out MediaColor color)
+    {
+        try
+        {
+            var converted = System.Windows.Media.ColorConverter.ConvertFromString(colorValue);
+            if (converted is MediaColor parsedColor)
+            {
+                color = parsedColor;
+                return true;
+            }
+        }
+        catch
+        {
+            // Ignore parse failures and report invalid input through the UI.
+        }
+
+        color = default;
+        return false;
+    }
+
+    private void ApplyThemeOverride(ServiceItem item)
+    {
+        var themeName = item.ThemePresetName ?? SelectedService?.ThemePresetName;
+        if (string.IsNullOrWhiteSpace(themeName))
+        {
+            return;
+        }
+
+        var preset = ThemePresets.FirstOrDefault(entry => string.Equals(entry.Name, themeName, StringComparison.OrdinalIgnoreCase));
+        if (preset is not null)
+        {
+            ProjectionSettings = preset.Settings.Clone();
+        }
     }
 
     private void EnsureFonts()

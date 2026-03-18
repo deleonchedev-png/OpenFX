@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenFX Web</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">OpenFX Web</p>
+        <h1>Control web para canciones, servicios y proyección</h1>
+        <p class="subtitle">Base ASP.NET para evolucionar hacia una app estilo openLP, con panel web y vista de proyección separada.</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="button ghost" href="/live.html" target="_blank" rel="noreferrer">Abrir salida live</a>
+        <a class="button" href="/api/dashboard" target="_blank" rel="noreferrer">Ver API</a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel hero-panel">
+        <div class="hero-copy">
+          <p class="eyebrow">Dashboard</p>
+          <h2>Estado del sistema</h2>
+          <p>Este panel ya consume la misma base SQLite del proyecto y permite empezar la migración funcional desde WPF hacia una experiencia web.</p>
+        </div>
+        <div class="stats-grid" id="stats-grid"></div>
+      </section>
+
+      <section class="grid-two">
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Canciones</p>
+              <h3>Editor web</h3>
+            </div>
+          </div>
+          <form id="song-form" class="editor-form">
+            <input type="hidden" id="song-id">
+            <label>
+              <span>Título</span>
+              <input id="song-title" required>
+            </label>
+            <label>
+              <span>Autor</span>
+              <input id="song-author">
+            </label>
+            <label>
+              <span>Letra</span>
+              <textarea id="song-lyrics" rows="10" placeholder="Verso 1&#10;Texto...&#10;&#10;Coro&#10;Texto..."></textarea>
+            </label>
+            <div class="form-actions">
+              <button class="button" type="submit">Guardar canción</button>
+              <button class="button ghost" type="button" id="song-new">Nueva</button>
+              <button class="button ghost" type="button" id="song-delete">Eliminar</button>
+            </div>
+          </form>
+          <div class="toolbar">
+            <input id="song-search" placeholder="Buscar canción...">
+            <button class="button ghost" type="button" id="song-search-button">Buscar</button>
+          </div>
+          <div class="card-list" id="song-list"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Servicios</p>
+              <h3>Planner web</h3>
+            </div>
+          </div>
+          <form id="service-form" class="editor-form">
+            <input type="hidden" id="service-id">
+            <label>
+              <span>Nombre del servicio</span>
+              <input id="service-name" required>
+            </label>
+            <label>
+              <span>Tema / preset</span>
+              <input id="service-theme" placeholder="Opcional">
+            </label>
+            <div class="form-actions">
+              <button class="button" type="submit">Guardar servicio</button>
+              <button class="button ghost" type="button" id="service-new">Nuevo</button>
+              <button class="button ghost" type="button" id="service-delete">Eliminar</button>
+            </div>
+          </form>
+
+          <div class="subpanel">
+            <div class="section-head compact">
+              <div>
+                <p class="eyebrow">Ítems</p>
+                <h4>Constructor rápido</h4>
+              </div>
+            </div>
+            <form id="service-item-form" class="editor-form">
+              <input type="hidden" id="service-item-edit-index">
+              <label>
+                <span>Tipo</span>
+                <select id="service-item-type">
+                  <option value="Song">Song</option>
+                  <option value="Verse">Verse</option>
+                  <option value="Image">Image</option>
+                  <option value="Video">Video</option>
+                </select>
+              </label>
+              <label>
+                <span>Título</span>
+                <input id="service-item-title" required>
+              </label>
+              <label>
+                <span>Contenido</span>
+                <textarea id="service-item-content" rows="4"></textarea>
+              </label>
+              <label>
+                <span>Notas</span>
+                <input id="service-item-notes">
+              </label>
+              <label>
+                <span>Ruta media</span>
+                <input id="service-item-file-path" placeholder="Opcional">
+              </label>
+              <div class="form-actions">
+                <button class="button" type="submit">Agregar / actualizar item</button>
+                <button class="button ghost" type="button" id="service-item-clear">Limpiar item</button>
+              </div>
+            </form>
+            <div class="card-list" id="service-editor-items"></div>
+          </div>
+
+          <div class="card-list" id="service-list"></div>
+        </article>
+      </section>
+
+      <section class="grid-two">
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Biblias</p>
+              <h3>Búsqueda de versículos</h3>
+            </div>
+          </div>
+          <div class="subpanel">
+            <div class="section-head compact">
+              <div>
+                <p class="eyebrow">Importación</p>
+                <h4>Cargar Biblia local</h4>
+              </div>
+            </div>
+            <form id="bible-import-form" class="editor-form">
+              <label>
+                <span>Ruta del archivo</span>
+                <input id="bible-import-path" placeholder="C:\\bibles\\rv1960.sqlite" required>
+              </label>
+              <label>
+                <span>Formato</span>
+                <select id="bible-import-format">
+                  <option value="">Auto</option>
+                  <option value="sqlite">SQLite</option>
+                  <option value="html">HTML</option>
+                  <option value="csv">CSV</option>
+                </select>
+              </label>
+              <label>
+                <span>Nombre visible</span>
+                <input id="bible-import-name" placeholder="Opcional">
+              </label>
+              <label>
+                <span>Idioma</span>
+                <input id="bible-import-language" value="es">
+              </label>
+              <div class="form-actions">
+                <button class="button" type="submit">Importar Biblia</button>
+              </div>
+            </form>
+          </div>
+          <div class="toolbar">
+            <select id="bible-select"></select>
+            <input id="bible-search" placeholder="Buscar gracia, fe, amor...">
+            <button class="button ghost" type="button" id="bible-search-button">Buscar</button>
+          </div>
+          <div class="toolbar">
+            <input id="bible-reference" placeholder="Juan 3:16 o Juan 3:16-17">
+            <button class="button ghost" type="button" id="bible-reference-button">Buscar referencia</button>
+          </div>
+          <div class="card-list" id="verse-list"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Media</p>
+              <h3>Biblioteca multimedia</h3>
+            </div>
+          </div>
+          <form id="media-form" class="editor-form">
+            <input type="hidden" id="media-id">
+            <label>
+              <span>Nombre</span>
+              <input id="media-name" required>
+            </label>
+            <label>
+              <span>Tipo</span>
+              <select id="media-type">
+                <option value="Image">Image</option>
+                <option value="Video">Video</option>
+              </select>
+            </label>
+            <label>
+              <span>Ruta del archivo</span>
+              <input id="media-file-path" required placeholder="C:\\media\\fondo.mp4">
+            </label>
+            <div class="form-actions">
+              <button class="button" type="submit">Guardar media</button>
+              <button class="button ghost" type="button" id="media-new">Nueva</button>
+              <button class="button ghost" type="button" id="media-delete">Eliminar</button>
+            </div>
+          </form>
+          <div class="card-list" id="media-list"></div>
+        </article>
+      </section>
+
+      <section class="grid-two">
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Preview / Live</p>
+              <h3>Control rápido</h3>
+            </div>
+          </div>
+          <form id="projection-form" class="editor-form">
+            <label>
+              <span>Título</span>
+              <input id="projection-title">
+            </label>
+            <label>
+              <span>Cuerpo</span>
+              <textarea id="projection-body" rows="6"></textarea>
+            </label>
+            <label>
+              <span>Pie</span>
+              <input id="projection-footer">
+            </label>
+            <div class="form-actions">
+              <button class="button" type="button" id="preview-send">Enviar a preview</button>
+              <button class="button" type="button" id="live-send">Enviar a live</button>
+              <button class="button ghost" type="button" id="blackout-send">Blackout</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Proyección</p>
+              <h3>Estado actual</h3>
+            </div>
+          </div>
+          <div class="projection-state-grid">
+            <div class="projection-state-card">
+              <p class="eyebrow">Preview</p>
+              <h4 id="preview-state-title">Sin contenido</h4>
+              <p class="meta" id="preview-state-body">Selecciona un elemento o redacta contenido manual.</p>
+            </div>
+            <div class="projection-state-card">
+              <p class="eyebrow">Live</p>
+              <h4 id="live-state-title">Sin contenido</h4>
+              <p class="meta" id="live-state-body">La salida en vivo aparecerá aquí.</p>
+            </div>
+          </div>
+          <p class="status-text" id="projection-status">Sin cambios recientes.</p>
+          <dl class="settings-list" id="projection-settings"></dl>
+          <div class="subpanel">
+            <div class="section-head compact">
+              <div>
+                <p class="eyebrow">Ajustes</p>
+                <h4>Editar salida web</h4>
+              </div>
+            </div>
+            <form id="projection-settings-form" class="editor-form">
+              <label>
+                <span>Fuente</span>
+                <input id="settings-font-family">
+              </label>
+              <label>
+                <span>Alineación</span>
+                <select id="settings-text-alignment">
+                  <option value="Left">Left</option>
+                  <option value="Center">Center</option>
+                  <option value="Right">Right</option>
+                  <option value="Justify">Justify</option>
+                </select>
+              </label>
+              <label>
+                <span>Tamaño título</span>
+                <input id="settings-title-size" type="number" min="12" step="1">
+              </label>
+              <label>
+                <span>Tamaño cuerpo</span>
+                <input id="settings-body-size" type="number" min="12" step="1">
+              </label>
+              <label>
+                <span>Tamaño pie</span>
+                <input id="settings-footer-size" type="number" min="12" step="1">
+              </label>
+              <label>
+                <span>Overlay</span>
+                <input id="settings-overlay-opacity" type="number" min="0" max="1" step="0.05">
+              </label>
+              <label>
+                <span>Padding</span>
+                <input id="settings-content-padding" type="number" min="0" step="1">
+              </label>
+              <label>
+                <span>Foreground</span>
+                <input id="settings-foreground-color">
+              </label>
+              <div class="color-preview-row">
+                <span class="color-chip" id="settings-foreground-preview"></span>
+                <span class="meta" id="settings-foreground-status">Usa formato #RRGGBB o #AARRGGBB</span>
+              </div>
+              <label>
+                <span>Accent</span>
+                <input id="settings-accent-color">
+              </label>
+              <div class="color-preview-row">
+                <span class="color-chip" id="settings-accent-preview"></span>
+                <span class="meta" id="settings-accent-status">Usa formato #RRGGBB o #AARRGGBB</span>
+              </div>
+              <label>
+                <span>Background</span>
+                <input id="settings-background-color">
+              </label>
+              <div class="color-preview-row">
+                <span class="color-chip" id="settings-background-preview"></span>
+                <span class="meta" id="settings-background-status">Usa formato #RRGGBB o #AARRGGBB</span>
+              </div>
+              <label>
+                <span>Video de fondo</span>
+                <input id="settings-background-video">
+              </label>
+              <p class="meta" id="settings-background-video-status">Puedes dejarlo vacío si no usarás video.</p>
+              <label>
+                <span>Loop de video</span>
+                <select id="settings-background-loop">
+                  <option value="true">Sí</option>
+                  <option value="false">No</option>
+                </select>
+              </label>
+              <div class="form-actions">
+                <button class="button" type="submit">Guardar ajustes</button>
+                <button class="button ghost" type="button" id="projection-settings-refresh">Recargar</button>
+                <button class="button ghost" type="button" id="projection-settings-reset">Restablecer</button>
+              </div>
+            </form>
+            <div class="section-head compact">
+              <div>
+                <p class="eyebrow">Presets</p>
+                <h4>Temas reutilizables</h4>
+              </div>
+            </div>
+            <form id="projection-preset-form" class="editor-form">
+              <label>
+                <span>Nombre del preset</span>
+                <input id="projection-preset-name" placeholder="Auditorio claro">
+              </label>
+              <div class="form-actions">
+                <button class="button" type="submit">Guardar preset</button>
+              </div>
+            </form>
+            <div class="card-list" id="projection-preset-list"></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Módulos</p>
+            <h3>Capacidades disponibles</h3>
+          </div>
+        </div>
+        <ul class="chip-list" id="module-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

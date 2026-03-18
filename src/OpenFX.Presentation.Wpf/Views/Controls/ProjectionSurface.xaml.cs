@@ -89,25 +89,46 @@ public partial class ProjectionSurface : System.Windows.Controls.UserControl
         FooterBlock.Text = content.Footer ?? string.Empty;
 
         ImageLayer.Visibility = Visibility.Collapsed;
+        BackgroundVideoLayer.Visibility = Visibility.Collapsed;
         VideoLayer.Visibility = Visibility.Collapsed;
         OverlayLayer.Visibility = Visibility.Visible;
+        BackgroundVideoLayer.Stop();
+        BackgroundVideoLayer.Source = null;
         VideoLayer.Stop();
         VideoLayer.Source = null;
+
+        var hasBackgroundVideo = !string.IsNullOrWhiteSpace(StyleSettings?.BackgroundVideoPath) &&
+                                 File.Exists(StyleSettings.BackgroundVideoPath) &&
+                                 content.Kind is ProjectionContentKind.Text or ProjectionContentKind.Empty;
+
+        if (hasBackgroundVideo)
+        {
+            BackgroundVideoLayer.Visibility = Visibility.Visible;
+            BackgroundVideoLayer.Source = new Uri(StyleSettings!.BackgroundVideoPath);
+            BackgroundVideoLayer.Position = TimeSpan.Zero;
+            BackgroundVideoLayer.Play();
+        }
 
         switch (content.Kind)
         {
             case ProjectionContentKind.Blackout:
+                BackgroundVideoLayer.Visibility = Visibility.Collapsed;
+                BackgroundVideoLayer.Stop();
                 OverlayLayer.Visibility = Visibility.Collapsed;
                 RootGrid.Background = System.Windows.Media.Brushes.Black;
                 break;
 
             case ProjectionContentKind.Image:
+                BackgroundVideoLayer.Visibility = Visibility.Collapsed;
+                BackgroundVideoLayer.Stop();
                 OverlayLayer.Visibility = Visibility.Collapsed;
                 ImageLayer.Visibility = Visibility.Visible;
                 ImageLayer.Source = LoadImage(content.MediaPath);
                 break;
 
             case ProjectionContentKind.Video:
+                BackgroundVideoLayer.Visibility = Visibility.Collapsed;
+                BackgroundVideoLayer.Stop();
                 OverlayLayer.Visibility = EnableVideoPlayback ? Visibility.Collapsed : Visibility.Visible;
                 VideoLayer.Visibility = EnableVideoPlayback ? Visibility.Visible : Visibility.Collapsed;
                 BodyBlock.Text = EnableVideoPlayback ? string.Empty : $"Video listo: {Path.GetFileName(content.MediaPath)}";
@@ -175,5 +196,15 @@ public partial class ProjectionSurface : System.Windows.Controls.UserControl
     private void OnStyleSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         ApplyStyleSettings();
+        Render(ContentState);
+    }
+
+    private void BackgroundVideoLayer_OnMediaEnded(object sender, RoutedEventArgs e)
+    {
+        if (StyleSettings?.BackgroundVideoLoop == true && BackgroundVideoLayer.Source is not null)
+        {
+            BackgroundVideoLayer.Position = TimeSpan.Zero;
+            BackgroundVideoLayer.Play();
+        }
     }
 }

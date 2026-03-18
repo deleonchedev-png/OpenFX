@@ -14,6 +14,8 @@ public sealed partial class ProjectionStyleSettings : ObservableObject
     [ObservableProperty] private double _overlayOpacity = 0.75;
     [ObservableProperty] private string _textAlignment = "Center";
     [ObservableProperty] private double _contentPadding = 48;
+    [ObservableProperty] private string _backgroundVideoPath = string.Empty;
+    [ObservableProperty] private bool _backgroundVideoLoop = true;
 
     public ProjectionStyleSettings Clone()
     {
@@ -28,7 +30,9 @@ public sealed partial class ProjectionStyleSettings : ObservableObject
             BackgroundColor = BackgroundColor,
             OverlayOpacity = OverlayOpacity,
             TextAlignment = TextAlignment,
-            ContentPadding = ContentPadding
+            ContentPadding = ContentPadding,
+            BackgroundVideoPath = BackgroundVideoPath,
+            BackgroundVideoLoop = BackgroundVideoLoop
         };
     }
 

@@ -1,5 +1,5 @@
-E:\Documentos\OpenFX\src\OpenFX.Application\bin\Debug\net8.0\OpenFX.Application.deps.json
 E:\Documentos\OpenFX\src\OpenFX.Application\bin\Debug\net8.0\OpenFX.Application.dll
+E:\Documentos\OpenFX\src\OpenFX.Application\bin\Debug\net8.0\OpenFX.Application.deps.json
 E:\Documentos\OpenFX\src\OpenFX.Application\bin\Debug\net8.0\OpenFX.Application.pdb
 E:\Documentos\OpenFX\src\OpenFX.Application\bin\Debug\net8.0\OpenFX.Core.dll
 E:\Documentos\OpenFX\src\OpenFX.Application\bin\Debug\net8.0\OpenFX.Core.pdb
